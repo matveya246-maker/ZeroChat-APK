@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>ZeroChat</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="matrix-canvas"></canvas>
+
+<!-- Системный баннер от Админа -->
+<div id="sys-banner" style="display:none;position:fixed;top:14px;left:50%;transform:translateX(-50%);background:#F59E0B;color:#000;padding:12px 20px;border-radius:12px;font-weight:bold;z-index:300;box-shadow:0 8px 25px rgba(0,0,0,0.5);max-width:90%;text-align:center;">
+  <span id="sys-banner-txt"></span>
+  <button onclick="this.parentElement.style.display='none'" style="margin-left:12px;background:#000;color:#fff;border:none;border-radius:6px;padding:2px 8px;cursor:pointer;">✕</button>
+</div>
+
+<!-- Экран входа и регистрации с паролем -->
+<div id="auth-screen">
+  <div class="box">
+    <h2>ZeroChat</h2>
+    <p>Вход и регистрация защищены паролем</p>
+    <input id="reg-name" placeholder="Отображаемое имя (например, Kursio)">
+    <input id="reg-user" placeholder="@username (латиница, без пробелов)">
+    <input id="reg-pass" type="password" placeholder="Пароль от аккаунта" onkeydown="if(event.key==='Enter')login()">
+    <button class="btn" style="width:100%" onclick="login()">Войти / Создать аккаунт</button>
+  </div>
+</div>
+
+<!-- Левая рейка навигации -->
+<div id="rail">
+  <button class="rail-btn active" title="Чаты" onclick="closeChat()">💬</button>
+  <button class="rail-btn" title="Создать группу/канал" onclick="openCreateRoom()">➕</button>
+  <button class="rail-btn" title="Настройки" onclick="openSettings()">⚙️</button>
+  <button class="rail-btn" id="admin-rail-btn" style="display:none;border-color:#F59E0B;" title="Консоль Админа" onclick="openAdmin()">👑</button>
+</div>
+
+<!-- Боковая панель: Истории, Чаты, Группы и Профиль -->
+<div id="sidebar">
+  <div id="stories-bar"></div>
+  <div class="sb-top">
+    <input id="search-input" placeholder="Поиск по @username или названию..." oninput="renderUsers()">
+  </div>
+  <div id="users-list"></div>
+  <div id="my-panel">
+    <div class="ava" id="my-ava">?</div>
+    <div class="u-meta">
+      <div class="u-name" id="my-name">User</div>
+      <div class="u-sub" id="my-username">@user</div>
+    </div>
+    <button class="gear-btn" onclick="openSettings()">⚙️</button>
+  </div>
+</div>
+
+<!-- Центральное окно диалога / группы / канала -->
+<div id="chat-area">
+  <div id="chat-overlay"></div>
+  <div id="chat-header">
+    <div class="ch-left">
+      <button id="back-btn" onclick="closeChat()">←</button>
+      <div class="ava" id="peer-ava" style="width:36px;height:36px;font-size:14px;">?</div>
+      <div>
+        <div class="u-name" id="peer-name">Выбери чат или канал</div>
+        <div class="u-sub" id="peer-status">нет активного диалога</div>
+      </div>
+    </div>
+    <div class="call-actions" id="call-btns" style="display:none">
+      <button class="call-btn" onclick="startCall(false)" title="Аудиозвонок">📞</button>
+      <button class="call-btn" onclick="startCall(true)" title="Видеозвонок">📹</button>
+    </div>
+  </div>
+
+  <div id="messages"></div>
+
+  <div id="chat-footer" style="display:none">
+    <input type="file" id="img-file" accept="image/*" style="display:none" onchange="sendImage(this)">
+    <button class="call-btn" onclick="document.getElementById('img-file').click()" title="Фото">📎</button>
+    <button class="call-btn" id="mic-btn" onclick="toggleVoice()" title="Голосовое сообщение">🎤</button>
+    <input type="text" id="msg-input" placeholder="Написать сообщение..." oninput="onTyping()" onkeydown="if(event.key==='Enter')sendMsg()">
+    <button class="btn" onclick="sendMsg()">➤</button>
+  </div>
+</div>
+
+<!-- Создание Группы или Канала -->
+<div class="modal" id="room-modal">
+  <div class="modal-card">
+    <h3>➕ Создать группу или канал</h3>
+    <span class="lbl">Тип:</span>
+    <select id="room-type">
+      <option value="group">👥 Группа (пишут все участники)</option>
+      <option value="channel">📢 Канал (посты пишет только создатель)</option>
+    </select>
+    <span class="lbl">Название:</span>
+    <input id="room-title" placeholder="Например: Игровой клуб или Новости">
+    <div class="row-btns">
+      <button class="btn" style="flex:1" onclick="createRoom()">Создать</button>
+      <button class="call-btn" onclick="document.getElementById('room-modal').style.display='none'">Отмена</button>
+    </div>
+  </div>
+</div>
+
+<!-- Создание и просмотр Историй (Stories) -->
+<div class="modal" id="story-add-modal">
+  <div class="modal-card">
+    <h3>📸 Новая история (на 24 часа)</h3>
+    <span class="lbl">Выбери фото:</span>
+    <input type="file" id="story-file" accept="image/*">
+    <span class="lbl">Подпись к истории:</span>
+    <input id="story-caption" placeholder="Что нового?...">
+    <div class="row-btns">
+      <button class="btn" style="flex:1" onclick="publishStory()">Опубликовать</button>
+      <button class="call-btn" onclick="document.getElementById('story-add-modal').style.display='none'">Отмена</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="story-view-modal" onclick="this.style.display='none'">
+  <div class="modal-card" style="text-align:center;background:#000;color:#fff;max-width:400px;" onclick="event.stopPropagation()">
+    <div style="height:4px;background:rgba(255,255,255,0.2);border-radius:2px;margin-bottom:10px;overflow:hidden;">
+      <div id="story-progress" style="height:100%;width:0%;background:#EC4899;transition:width 5s linear;"></div>
+    </div>
+    <div id="story-author" style="font-weight:bold;margin-bottom:8px;text-align:left;"></div>
+    <img id="story-img" style="max-width:100%;max-height:60dvh;border-radius:12px;">
+    <div id="story-text" style="margin-top:10px;font-size:15px;"></div>
+    <button class="call-btn" style="width:100%;margin-top:12px;" onclick="document.getElementById('story-view-modal').style.display='none'">Закрыть</button>
+  </div>
+</div>
+
+<!-- Настройки -->
+<div class="modal" id="settings-modal">
+  <div class="modal-card">
+    <h3>⚙️ Настройки профиля и темы</h3>
+    <span class="lbl">Тема оформления:</span>
+    <select id="theme-select" onchange="changeTheme(this.value)">
+      <option value="dark">🌑 Темная (Discord Dark)</option>
+      <option value="light">☀️ Светлая (Clean Light)</option>
+      <option value="mint">🌿 Мятная (Mint Fresh)</option>
+      <option value="matrix">💻 Matrix (ZeroTrace)</option>
+    </select>
+    <span class="lbl">Отображаемое имя:</span>
+    <input id="set-name">
+    <span class="lbl">Аватарка профиля:</span>
+    <input type="file" id="ava-file" accept="image/*" onchange="uploadAvatar(this)">
+    <span class="lbl">Своя фотка на обои чата:</span>
+    <input type="file" id="wall-file" accept="image/*" onchange="uploadWallpaper(this)">
+    <button class="call-btn" style="width:100%;margin-bottom:8px;" onclick="resetWallpaper()">Убрать обои чата</button>
+    <div class="row-btns">
+      <button class="btn" style="flex:1" onclick="saveSettings()">Сохранить</button>
+      <button class="call-btn" onclick="document.getElementById('settings-modal').style.display='none'">Закрыть</button>
+    </div>
+    <button class="btn" style="width:100%;margin-top:12px;background:#DA373C;color:#fff;" onclick="logout()">Выйти из аккаунта</button>
+  </div>
+</div>
+
+<!-- Консоль Администратора (@kurs1o) -->
+<div class="modal" id="admin-modal">
+  <div class="modal-card" style="max-width:560px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+      <h3 style="margin:0;">👑 Панель Админа (@kurs1o)</h3>
+      <span id="adm-stats" style="font-size:12px;color:var(--accent);font-weight:bold;">Онлайн: 0 / Всего: 0</span>
+    </div>
+
+    <span class="lbl">📢 Глобальное объявление для всех:</span>
+    <div style="display:flex;gap:8px;margin-bottom:12px;">
+      <input id="adm-broadcast-txt" style="margin:0;" placeholder="Системное сообщение для всех...">
+      <button class="btn" onclick="adminBroadcast()">Разослать</button>
+    </div>
+
+    <span class="lbl">⚡ Глобальные команды:</span>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px;">
+      <button class="call-btn" id="adm-lock-btn" onclick="adminToggleLock()">🔒 Заморозить чаты: OFF</button>
+      <button class="call-btn" onclick="adminForceMatrix()">💻 Всем тему Matrix</button>
+      <button class="call-btn" onclick="adminWipeAll()" style="color:#DA373C;border-color:#DA373C;">🗑️ Очистить все чаты</button>
+      <button class="call-btn" onclick="adminClearStories()">🧹 Удалить все истории</button>
+    </div>
+
+    <span class="lbl">👥 Пользователи (Выдача тегов, Кик, Мут, Бан):</span>
+    <div id="adm-users-list" style="max-height:240px;overflow-y:auto;border:1px solid var(--border);border-radius:10px;padding:8px;margin-bottom:14px;"></div>
+
+    <button class="call-btn" style="width:100%;" onclick="document.getElementById('admin-modal').style.display='none'">Закрыть консоль</button>
+  </div>
+</div>
+
+<!-- Окно звонка -->
+<div class="modal" id="call-modal">
+  <div class="modal-card" style="text-align:center">
+    <h3 id="call-title">Звонок...</h3>
+    <div class="videos">
+      <video id="local-video" autoplay muted playsinline></video>
+      <video id="remote-video" autoplay playsinline></video>
+    </div>
+    <div class="row-btns" style="justify-content:center">
+      <button class="btn" id="answer-btn" style="background:#23A55A;display:none" onclick="answerCall()">Ответить</button>
+      <button class="btn" style="background:#DA373C" onclick="hangUp()">Завершить</button>
+    </div>
+  </div>
+</div>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>
+
